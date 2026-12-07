@@ -1,5 +1,11 @@
 venv/
+.venv/
 __pycache__/
 *.pyc
 .DS_Store
-.ipynb_checkpoints/
+
+# Dataset
+data/raw/*.xlsx
+
+# Generated data
+outputs/*.csv
