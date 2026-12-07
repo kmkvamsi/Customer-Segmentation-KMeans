@@ -14,124 +14,76 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 INPUT_PATH = BASE_DIR / "outputs" / "customer_rfm.csv"
 OUTPUT_PATH = BASE_DIR / "outputs" / "segmented_customers.csv"
 
-RANDOM_STATE = 42
-
-
-def load_customer_data():
-
-    df = pd.read_csv(INPUT_PATH, index_col="CustomerID")
-
-    print("Customer data loaded:", df.shape)
-
-    return df
-
-
-def preprocess_features(df):
-
-    features = df[["Recency", "Frequency", "Monetary"]].copy()
-
-    # Reduce skewness using log transformation
-    features = np.log1p(features)
-
-    # Standardize features
-    scaler = StandardScaler()
-
-    scaled_features = scaler.fit_transform(features)
-
-    return scaled_features
-
-
-def find_optimal_k(scaled_features):
-
-    inertia_values = []
-    silhouette_scores = []
-
-    k_values = range(2, 11)
-
-    for k in k_values:
-
-        model = KMeans(
-            n_clusters=k,
-            random_state=RANDOM_STATE,
-            n_init=10
-        )
-
-        labels = model.fit_predict(scaled_features)
-
-        inertia_values.append(model.inertia_)
-
-        score = silhouette_score(scaled_features, labels)
-        silhouette_scores.append(score)
-
-        print(f"K={k}, Inertia={model.inertia_:.2f}, "
-              f"Silhouette Score={score:.4f}")
-
-    # Elbow plot
-    plt.figure(figsize=(8, 5))
-    plt.plot(list(k_values), inertia_values, marker="o")
-    plt.title("Elbow Method")
-    plt.xlabel("Number of Clusters (K)")
-    plt.ylabel("Inertia")
-    plt.tight_layout()
-    plt.savefig(BASE_DIR / "outputs" / "elbow_method.png")
-    plt.close()
-
-    # Silhouette plot
-    plt.figure(figsize=(8, 5))
-    plt.plot(list(k_values), silhouette_scores, marker="o")
-    plt.title("Silhouette Score Analysis")
-    plt.xlabel("Number of Clusters (K)")
-    plt.ylabel("Silhouette Score")
-    plt.tight_layout()
-    plt.savefig(BASE_DIR / "outputs" / "silhouette_scores.png")
-    plt.close()
-
-
-def train_model(scaled_features, k=4):
-
-    model = KMeans(
-        n_clusters=k,
-        random_state=RANDOM_STATE,
-        n_init=10
-    )
-
-    labels = model.fit_predict(scaled_features)
-
-    return model, labels
-
 
 def run_clustering():
 
-    df = load_customer_data()
+    # Load customer data
+    df = pd.read_csv(INPUT_PATH, index_col="CustomerID")
 
-    scaled_features = preprocess_features(df)
+    # Select RFM features
+    X = df[["Recency", "Frequency", "Monetary"]]
 
-    print("\nFinding optimal number of clusters...\n")
+    # Reduce skewness
+    X = np.log1p(X)
 
-    find_optimal_k(scaled_features)
+    # Scale features
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
 
-    # Initial choice; we will verify this against the evaluation plots
-    optimal_k = 4
+    # Evaluate different cluster counts
+    inertia = []
+    silhouette_scores = []
 
-    model, labels = train_model(scaled_features, optimal_k)
+    for k in range(2, 11):
 
-    df["Cluster"] = labels
+        model = KMeans(n_clusters=k, random_state=42, n_init=10)
+        labels = model.fit_predict(X_scaled)
 
-    score = silhouette_score(scaled_features, labels)
+        inertia.append(model.inertia_)
+
+        score = silhouette_score(X_scaled, labels)
+        silhouette_scores.append(score)
+
+        print(f"K = {k}, Silhouette Score = {score:.4f}")
+
+    # Elbow Method graph
+    plt.figure(figsize=(8, 5))
+    plt.plot(range(2, 11), inertia, marker="o")
+    plt.title("Elbow Method")
+    plt.xlabel("Number of Clusters")
+    plt.ylabel("Inertia")
+    plt.savefig(BASE_DIR / "outputs" / "elbow_method.png")
+    plt.close()
+
+    # Silhouette Score graph
+    plt.figure(figsize=(8, 5))
+    plt.plot(range(2, 11), silhouette_scores, marker="o")
+    plt.title("Silhouette Score")
+    plt.xlabel("Number of Clusters")
+    plt.ylabel("Silhouette Score")
+    plt.savefig(BASE_DIR / "outputs" / "silhouette_scores.png")
+    plt.close()
+
+    # Final model with four clusters
+    model = KMeans(n_clusters=4, random_state=42, n_init=10)
+    df["Cluster"] = model.fit_predict(X_scaled)
+
+    final_score = silhouette_score(X_scaled, df["Cluster"])
 
     print("\nFinal Model Results")
-    print("-" * 40)
-    print("Number of clusters:", optimal_k)
-    print("Silhouette Score:", round(score, 4))
+    print("-------------------")
+    print("Number of Clusters: 4")
+    print("Silhouette Score:", round(final_score, 4))
 
-    print("\nCustomers in each cluster:")
+    print("\nCustomers in Each Cluster:")
     print(df["Cluster"].value_counts().sort_index())
 
+    # Save results
     df.to_csv(OUTPUT_PATH)
 
-    print("\nSegmented customer data saved:", OUTPUT_PATH)
+    print("\nCustomer segmentation completed!")
+    print("Saved to:", OUTPUT_PATH)
 
 
 if __name__ == "__main__":
-
     run_clustering()

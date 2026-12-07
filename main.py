@@ -13,28 +13,22 @@ def main():
     print("       CUSTOMER SEGMENTATION USING K-MEANS")
     print("=" * 60)
 
- 
     print("\n[1/6] Loading dataset...")
     df = load_data()
 
-     
     print("\n[2/6] Cleaning dataset...")
     cleaned_df = clean_data(df)
     save_data(cleaned_df)
 
-    
     print("\n[3/6] Performing EDA...")
     perform_eda()
 
-    
     print("\n[4/6] Creating RFM features...")
     create_rfm_features()
 
-  
     print("\n[5/6] Training K-Means model...")
     run_clustering()
 
-    
     print("\n[6/6] Analyzing customer segments...")
     analyze_clusters()
 
